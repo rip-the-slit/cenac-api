@@ -69,6 +69,7 @@ beforeAll(async () => {
           birthDate: "2098-03-01",
           birthPlace: "Caracas",
           _class: { id: "A", year: 2 },
+          pendingSubjects: [1],
         },
       ],
       subjects: { 1: [1], 2: [3] },
@@ -82,9 +83,10 @@ beforeAll(async () => {
       grades: [
         { id: students.ana, subjects: { 1: [[18, 16]] } },
         { id: students.bruno, subjects: { 1: [[8, 6]] } },
+        { id: students.carla, yearId: 1, subjects: { 1: [[19], [19], [19]] } },
       ],
     })
-    .expect(200, { loaded: 2, skipped: 0 });
+    .expect(200, { loaded: 3, skipped: 0 });
 });
 
 describe("Report Endpoint", () => {
@@ -160,4 +162,20 @@ describe("Report Endpoint", () => {
       expect(xml).toContain("2DO LAPSO");
     }
   });
+  test("includes floating grades when filters select only the regular enrollment", async () => {
+    for (const preview of ["false", "true"]) {
+      const res = await agent.get(`${ROOT}/grades`).query({
+        periodId: PERIOD_ID, q: students.carla, year: 2, class: "A",
+        status: "pending", terms: "all", preview,
+      }).buffer(true).parse(parseBinary).expect(200);
+      const archive = await JSZip.loadAsync(res.body);
+      const xml = await archive.file("word/document.xml").async("string");
+      expect(xml).toContain("Castellano");
+      expect(xml).toContain(">19</w:t>");
+      expect(xml.split(students.carla)).toHaveLength(2);
+      expect(xml).not.toContain(students.ana);
+      expect(xml).not.toContain(students.bruno);
+    }
+  });
+
 });

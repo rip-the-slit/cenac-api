@@ -252,7 +252,7 @@ class GradeService {
     });
   }
 
-  getGrades(periodId, filters = {}) {
+  getGrades(periodId, filters = {}, includeFloatingEnrollments = false) {
     if (periodId !== "all" && !this.periodRepository.findById(periodId)) {
       throw new Error("Periodo Escolar no registrado");
     }
@@ -280,6 +280,25 @@ class GradeService {
         includeGuardians: false,
       });
     const studentIds = [...new Set(rawStudentRows.map(({ id }) => id))];
+    if (includeFloatingEnrollments && studentIds.length > 0) {
+      const { rows: floatingRows } = this.studentRepository.findAllByPeriod(periodId, {
+        filters: { exactIds: studentIds, className: "z" },
+        includeGuardians: false,
+      });
+      const selectedPeriods = new Set(rawStudentRows.map(
+        ({ id, periodId }) => JSON.stringify([id, periodId])
+      ));
+      const enrollments = new Set(rawStudentRows.map(
+        ({ id, periodId, yearId }) => this._enrollmentKey(id, periodId, yearId)
+      ));
+      for (const row of floatingRows) {
+        const key = this._enrollmentKey(row.id, row.periodId, row.yearId);
+        if (selectedPeriods.has(JSON.stringify([row.id, row.periodId])) && !enrollments.has(key)) {
+          rawStudentRows.push(row);
+          enrollments.add(key);
+        }
+      }
+    }
     const pendingSubjects =
       this.studentRepository.findAllPendingSubjectsByStudents(
         periodId,

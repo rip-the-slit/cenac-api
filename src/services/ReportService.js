@@ -524,7 +524,7 @@ class ReportService {
               .map((value) => value.trim())
               .filter(Boolean),
       ...(preview ? { page: 1, limit: 5 } : {}),
-    });
+    }, true);
     if (rows.length === 0) return this.generateEmptyReport();
     const document = new Document({ sections: [] });
     const reportDate = this._formatReportDate(new Date());
