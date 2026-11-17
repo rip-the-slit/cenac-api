@@ -115,7 +115,6 @@ class GuardianRepository {
             ON year_period_filter.id = class_filter.year_period_id
         `;
       if (periodId !== "all") {
-        studentConditions.push("student_filter.status = 'active'");
         studentConditions.push("year_period_filter.period_id = ?");
         studentParams.push(periodId);
       }

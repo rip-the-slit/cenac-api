@@ -108,7 +108,7 @@ describe("Guardian Endpoint", () => {
     ).toHaveLength(2);
   });
 
-  test("filters guardians by period-active students", async () => {
+  test("filters guardians by enrolled students", async () => {
     const res = await agent
       .get(ROOT)
       .query({ periodId: PERIOD_ID })
@@ -186,6 +186,18 @@ describe("Guardian Endpoint", () => {
       phone: "0426-9999999",
       address: "Maracay Centro",
     });
+  });
+
+  test("includes guardians of enrolled students regardless of general student status", async () => {
+    for (const student of students) {
+      await coordinator.post(`${PERIOD_ROOT}/${PERIOD_ID}/students/${student.id}/edit`)
+        .send({ status: "inactive" }).expect(200);
+    }
+    const res = await agent.get(ROOT).query({ periodId: PERIOD_ID }).expect(200);
+    expect(res.body.recordsAmount).toBe(2);
+    expect(res.body.rows.map(({ id }) => id)).toEqual([guardians[0].id, guardians[1].id]);
+    const other = await agent.get(ROOT).query({ periodId: "9999" }).expect(200);
+    expect(other.body.recordsAmount).toBe(0);
   });
 
 });
