@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS user (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     password TEXT NOT NULL,
+    phone TEXT,
     user_level TEXT NOT NULL CHECK(user_level IN ("Administrador", "Coordinador", "Profesor"))
 );
 

@@ -11,7 +11,7 @@ class UserService {
   getUsers() {
     const users = this.userRepository
       .findAll()
-      .map((u) => new User(u.id, u.name, u.userLevel));
+      .map((u) => new User(u.id, u.name, u.userLevel, null, u.phone));
 
     return users;
   }
@@ -22,7 +22,7 @@ class UserService {
 
     if (!user || !isMatch) throw new Error("Credenciales inválidas.");
 
-    const activeUser = new User(user.id, user.name, user.userLevel);
+    const activeUser = new User(user.id, user.name, user.userLevel, null, user.phone);
 
     return {
       activeUser: { ...activeUser },
@@ -36,7 +36,7 @@ class UserService {
     const password = await bcrypt.hash(userData.password, 12);
     const result = this.userRepository.create({ ...userData, password });
 
-    return new User(result.lastInsertRowid, userData.name, userData.userLevel);
+    return new User(result.lastInsertRowid, userData.name, userData.userLevel, null, userData.phone);
   }
 
   async update(id, userData) {
@@ -50,9 +50,11 @@ class UserService {
     const password = userData.password
       ? await bcrypt.hash(userData.password, 12)
       : currentUser.password;
-    this.userRepository.update(id, { ...userData, userLevel, password });
+    const name = userData.name ?? currentUser.name;
+    const phone = userData.phone === undefined ? currentUser.phone : userData.phone;
+    this.userRepository.update(id, { ...userData, name, phone, userLevel, password });
 
-    return new User(Number(id), userData.name, userLevel);
+    return new User(Number(id), name, userLevel, null, phone);
   }
 
   delete(id, activeUserId) {

@@ -21,6 +21,7 @@ describe("User Endpoint", () => {
       id: expect.any(Number),
       name: expect.any(String),
       userLevel: expect.any(String),
+      phone: null,
     });
   });
   test("Login authenticates subsequent requests", async () => {
@@ -34,13 +35,14 @@ describe("User Endpoint", () => {
   test("Registration creates new user", async () => {
     const res = await agent
       .post(`${ROOT}/register`)
-      .send({ name: "Maria", password: "1234", userLevel: "Profesor" })
+      .send({ name: "Maria", password: "1234", userLevel: "Profesor", phone: "04121234567" })
       .expect(200);
 
     expect(res.body).toMatchObject({
       id: expect.any(Number),
       name: "Maria",
       userLevel: "Profesor",
+      phone: "04121234567",
     });
     expect(res.body).not.toHaveProperty("password", "1234");
 
@@ -48,7 +50,7 @@ describe("User Endpoint", () => {
     expect(users).toHaveLength(3);
     expect(users).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ id: res.body.id, name: "Maria" }),
+        expect.objectContaining({ id: res.body.id, name: "Maria", phone: "04121234567" }),
       ])
     );
   });
@@ -62,6 +64,7 @@ describe("User Endpoint", () => {
         name: "Mary",
         password: "12345",
         userLevel: "Administrador",
+        phone: "04147654321",
       })
       .expect(200);
 
@@ -69,7 +72,13 @@ describe("User Endpoint", () => {
       id: users[2].id,
       name: "Mary",
       userLevel: "Administrador",
+      phone: "04147654321",
     });
+    const persisted = (await agent.get(ROOT).expect(200)).body.find(({ id }) => id === users[2].id);
+    expect(persisted.phone).toBe("04147654321");
+    const unchanged = await agent.post(`${ROOT}/${users[2].id}/edit`)
+      .send({ name: "Mary" }).expect(200);
+    expect(unchanged.body.phone).toBe("04147654321");
   });
 
   test("Allows deleting users except itself", async () => {

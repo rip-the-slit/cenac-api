@@ -43,14 +43,14 @@ class UserController {
 
   async register(req, res) {
     try {
-      const { name, password, userLevel } = req.body;
+      const { name, password, userLevel, phone } = req.body;
       if (!name || !password || !userLevel) {
         return res
           .status(400)
           .json({ error: "Todos los campos son requeridos." });
       }
 
-      res.json(await this.userService.register({ name, password, userLevel }));
+      res.json(await this.userService.register({ name, password, userLevel, phone }));
     } catch (e) {
       res.status(e.status || 500).json({ error: e.message });
     }
@@ -58,13 +58,14 @@ class UserController {
 
   async update(req, res) {
     try {
-      const { name, password, userLevel } = req.body;
+      const { name, password, userLevel, phone } = req.body;
 
       res.json(
         await this.userService.update(req.params.id, {
           name,
           password,
           userLevel,
+          phone,
         })
       );
     } catch (e) {

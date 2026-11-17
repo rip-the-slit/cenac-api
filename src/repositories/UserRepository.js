@@ -7,21 +7,21 @@ class UserRepository {
   }
 
   findById(id) {
-    const query = this.db.prepare(`SELECT id, name, password, user_level as "userLevel"
+    const query = this.db.prepare(`SELECT id, name, password, phone, user_level as "userLevel"
                                   FROM user WHERE id = ?`);
     const result = query.get(id);
     
     if (!result) return null;
-    return new User(result.id, result.name, result.userLevel, result.password);
+    return new User(result.id, result.name, result.userLevel, result.password, result.phone);
   }
 
   findAll() {
     const query = this.db.prepare(
-      `SELECT id, name, user_level as "userLevel" FROM user`
+      `SELECT id, name, phone, user_level as "userLevel" FROM user`
     );
     const results = query.all();
     
-    return results.map(row => new User(row.id, row.name, row.userLevel));
+    return results.map(row => new User(row.id, row.name, row.userLevel, null, row.phone));
   }
 
   findAllUserLevels() {
@@ -30,12 +30,13 @@ class UserRepository {
 
   create(user) {
     const query = this.db.prepare(
-      `INSERT INTO user (name, user_level, password) VALUES (?, ?, ?)`
+      `INSERT INTO user (name, user_level, password, phone) VALUES (?, ?, ?, ?)`
     );
     return query.run(
       user.name,
       user.userLevel,
-      user.password
+      user.password,
+      user.phone ?? null
     )
   }
 
@@ -43,9 +44,9 @@ class UserRepository {
     const query = this.db.prepare(`UPDATE user 
                                   SET name = ?, 
                                   user_level = ?, 
-                                  password = ? 
+                                  password = ?, phone = ?
                                   WHERE id = ?`);
-    return query.run(userData.name, userData.userLevel, userData.password, id);
+    return query.run(userData.name, userData.userLevel, userData.password, userData.phone ?? null, id);
   }
 
   delete(id) {

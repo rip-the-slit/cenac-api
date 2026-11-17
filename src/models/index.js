@@ -1,9 +1,10 @@
 export class User {
-  constructor(id, name, userLevel, password = null) {
+  constructor(id, name, userLevel, password = null, phone = null) {
     this.id = id;
     this.name = name;
     this.userLevel = userLevel;
     this.password = password;
+    this.phone = phone;
   }
 }
 
