@@ -86,13 +86,13 @@ class PeriodRepository {
   }
 
   getStudentCount(id) {
-    const periodFilter = id === "all" ? "" : "WHERE year_period.period_id = ?";
+    const periodFilter = id === "all" ? "" : "AND year_period.period_id = ?";
     const query = this.db.prepare(`
       SELECT student_class.status, COUNT(*) as count
       FROM student_class
       JOIN class ON class.id = student_class.class_id
       JOIN year_period ON year_period.id = class.year_period_id
-      ${periodFilter}
+      WHERE class.name <> 'z' ${periodFilter}
       GROUP BY student_class.status
     `);
     const results = id === "all" ? query.all() : query.all(id);
