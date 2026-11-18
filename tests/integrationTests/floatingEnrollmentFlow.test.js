@@ -82,6 +82,11 @@ describe("Standalone final-year floating enrollment endpoints", () => {
     }
   });
 
+  test("excludes floating enrollments from student statistics", async () => {
+    const res = await agent.get(`/api/periods/${PERIOD_ID}`).expect(200);
+    expect(res.body.stats.students).toEqual({ total: 0, passed: 0 });
+  });
+
   test("marks the standalone enrollment failed when its subjects fail", async () => {
     await agent
       .post("/api/grades/load")

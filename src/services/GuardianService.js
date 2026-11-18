@@ -1,6 +1,7 @@
 import { Guardian } from "../models/index.js";
 import GuardianRepository from "../repositories/GuardianRepository.js";
 import { getGuardianFields } from "./fieldDefinitions.js";
+import formatName from "./formatName.js";
 import {
   normalizeQueryValues,
   sanitizePagination,
@@ -116,10 +117,12 @@ class GuardianService {
   }
 
   createGuardian(guardianData) {
+    const firstName = formatName(guardianData?.firstName);
+    const lastName = formatName(guardianData?.lastName);
     if (
       !guardianData?.id ||
-      !guardianData.firstName ||
-      !guardianData.lastName
+      !firstName ||
+      !lastName
     ) {
       const error = new Error(
         "La cédula, nombres y apellidos son requeridos"
@@ -135,8 +138,8 @@ class GuardianService {
 
     const guardian = new Guardian(
       guardianData.id,
-      guardianData.firstName,
-      guardianData.lastName,
+      firstName,
+      lastName,
       guardianData.birthDate ?? null,
       guardianData.legalRole ?? null,
       guardianData.phone ?? null,
@@ -156,8 +159,8 @@ class GuardianService {
 
     const guardian = new Guardian(
       id,
-      guardianData.firstName ?? current.firstName,
-      guardianData.lastName ?? current.lastName,
+      formatName(guardianData.firstName ?? current.firstName),
+      formatName(guardianData.lastName ?? current.lastName),
       guardianData.birthDate ?? current.birthDate,
       guardianData.legalRole ?? current.legalRole,
       guardianData.phone ?? current.phone,

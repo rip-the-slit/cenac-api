@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs/dist/bcrypt.js";
 import jwt from "jsonwebtoken";
 import { User } from "../models/index.js";
 import UserRepository from "../repositories/UserRepository.js";
+import formatName from "./formatName.js";
 
 class UserService {
   constructor(userRepository) {
@@ -34,9 +35,10 @@ class UserService {
 
   async register(userData) {
     const password = await bcrypt.hash(userData.password, 12);
-    const result = this.userRepository.create({ ...userData, password });
+    const name = formatName(userData.name);
+    const result = this.userRepository.create({ ...userData, name, password });
 
-    return new User(result.lastInsertRowid, userData.name, userData.userLevel, null, userData.phone);
+    return new User(result.lastInsertRowid, name, userData.userLevel, null, userData.phone);
   }
 
   async update(id, userData) {
@@ -50,7 +52,7 @@ class UserService {
     const password = userData.password
       ? await bcrypt.hash(userData.password, 12)
       : currentUser.password;
-    const name = userData.name ?? currentUser.name;
+    const name = formatName(userData.name ?? currentUser.name);
     const phone = userData.phone === undefined ? currentUser.phone : userData.phone;
     this.userRepository.update(id, { ...userData, name, phone, userLevel, password });
 

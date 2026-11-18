@@ -4,6 +4,7 @@ import SubjectRepository from "../repositories/SubjectRepository.js";
 import PlaceRepository from "../repositories/PlaceRepository.js";
 import GuardianRepository from "../repositories/GuardianRepository.js";
 import { Period, Student } from "../models/index.js";
+import formatName from "./formatName.js";
 import {
   normalizeQueryValue,
   normalizeQueryValues,
@@ -44,8 +45,8 @@ class StudentService {
     }
     const student = new Student(
       id,
-      studentData.firstName ?? current.firstName,
-      studentData.lastName ?? current.lastName,
+      formatName(studentData.firstName ?? current.firstName),
+      formatName(studentData.lastName ?? current.lastName),
       studentData.birthDate ?? current.birthDate,
       studentData.birthPlace ?? current.birthPlace,
       studentData.status ?? current.status

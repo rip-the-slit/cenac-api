@@ -4,6 +4,7 @@ import StudentRepository from "../repositories/StudentRepository.js";
 import SubjectRepository from "../repositories/SubjectRepository.js";
 import GuardianRepository from "../repositories/GuardianRepository.js";
 import { Class, Period, PeriodStats, Student, Year } from "../models/index.js";
+import formatName from "./formatName.js";
 
 class PeriodService {
   constructor(
@@ -344,8 +345,8 @@ class PeriodService {
             this.studentRepository.create(
               new Student(
                 student.id,
-                student.firstName,
-                student.lastName,
+                formatName(student.firstName),
+                formatName(student.lastName),
                 student.birthDate,
                 student.birthPlace,
                 "active"
