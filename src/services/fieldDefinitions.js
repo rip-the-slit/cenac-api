@@ -1,20 +1,43 @@
-const MAX_STUDENT_AGE = 18;
+const MAX_STUDENT_AGE = 13;
 const MIN_STUDENT_AGE = 12;
 const MAX_GUARDIAN_AGE = 130;
 const MIN_GUARDIAN_AGE = 18;
 
+function birthDateBoundsByYear(today) {
+  const dateAtAge = (age) => {
+    const year = today.getUTCFullYear() - age;
+    const month = today.getUTCMonth();
+    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const day = Math.min(today.getUTCDate(), lastDay);
+    return new Date(Date.UTC(year, month, day)).toISOString().slice(0, 10);
+  };
+
+  const min = {};
+  const max = {};
+  const validationMessages = {};
+  for (let year = 1; year <= 5; year++) {
+    const offset = year - 1;
+    const minAge = MIN_STUDENT_AGE + offset;
+    const maxAge = MAX_STUDENT_AGE + offset;
+    min[year] = dateAtAge(maxAge);
+    max[year] = dateAtAge(minAge);
+    validationMessages[year] = {
+      rangeOverflow: `Debe tener al menos ${minAge} años.`,
+      rangeUnderflow: `Debe tener como máximo ${maxAge} años.`,
+    };
+  }
+  return { min, max, validationMessages };
+}
+
 export function getStudentFields({ editor = false, allPeriods = false } = {}) {
-  const minBirthDate = new Date();
-  minBirthDate.setMonth(minBirthDate.getMonth() - 12 * MAX_STUDENT_AGE);
-  const maxBirthDate = new Date();
-  maxBirthDate.setMonth(maxBirthDate.getMonth() - 12 * MIN_STUDENT_AGE);
+  const { min, max, validationMessages } = birthDateBoundsByYear(new Date());
 
   const fields = {
     id: {
       label: "Cédula",
       type: "text",
       placeholder: "Ej: 30000001",
-      pattern: {v: "[2-7][0-9]{7}", e:"[8-9][0-9]{7}"},
+      pattern: {v: "[3-7][0-9]{7}", e:"[8-9][0-9]{7}"},
       validationMessages: { patternMismatch: "Documento inválido. Ej: V-20000001 o E-80000001." },
     },
     firstName: {
@@ -35,9 +58,9 @@ export function getStudentFields({ editor = false, allPeriods = false } = {}) {
       label: "Fecha de Nacimiento",
       type: editor ? "date" : "text",
       placeholder: "Ej: 2010-05-15",
-      min: minBirthDate.toISOString().slice(0, 10),
-      max: maxBirthDate.toISOString().slice(0, 10),
-      validationMessages: { rangeOverflow: `Debe ser mayor de ${MIN_STUDENT_AGE} años.`, rangeUnderflow: `Debe ser menor de ${MAX_STUDENT_AGE} años.`},
+      min: editor ? min : min[1],
+      max: editor ? max : max[1],
+      validationMessages: editor ? validationMessages : validationMessages[1],
     },
     birthPlace: {
       label: "Lugar de Nacimiento",
@@ -95,7 +118,7 @@ export function getGuardianFields({ editor = true } = {}) {
       type: "text",
       required: true,
       placeholder: "Ej: V-10000001",
-      pattern: {v: "1[0-9]{7}", e:"[8-9][0-9]{7}"},
+      pattern: {v: "[1-3][0-9]{6,7}", e:"[8-9][0-9]{7}"},
       validationMessages: { patternMismatch: "Documento inválido. Ej: V-10000001 o E-80000001." },
     },
     firstName: {
@@ -149,7 +172,7 @@ export function getGuardianFields({ editor = true } = {}) {
       label: "Dirección de Domicilio",
       type: "text",
       placeholder: "Ej: Av. Bolívar, casa 12, Caracas",
-      pattern: "[w,.:-°]+( [w,.:-°])*",
+      pattern: "[w0-9,.:-°\s]*",
       minLength: 4,
       maxLength: 80,
       validationMessages: { patternMismatch: "Dirección solo puede contener letras y signos de puntuación." },
