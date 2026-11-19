@@ -26,13 +26,13 @@ class UserController {
         httpOnly: true,
         secure: process.env.NODE_ENV !== "test",
         sameSite: "strict",
-        maxAge: 60 * 60000,
+        maxAge: 6 * 60 * 60000,
         path: "/",
       });
       res.cookie("activeUser", data.activeUser, {
         secure: process.env.NODE_ENV !== "test",
         sameSite: "strict",
-        maxAge: 60 * 60000,
+        maxAge: 6 * 60 * 60000,
         path: "/",
       });
       res.json(true);
