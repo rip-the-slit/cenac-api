@@ -116,7 +116,9 @@ class YearRepository {
     const query = this.db.prepare(
       `SELECT subject.id, subject.name, subject.abbr, subject.minimum_grade as "minimumGrade", year_subject.id as "yearSubjectId"
       FROM year_subject JOIN subject ON year_subject.subject_id = subject.id 
-      WHERE year_subject.year_period_id = CAST(? AS INTEGER)`
+      WHERE year_subject.year_period_id = CAST(? AS INTEGER)
+      ORDER BY subject.id ASC
+      `
     );
     const results = query.all(yearPeriodId);
     return results.map(

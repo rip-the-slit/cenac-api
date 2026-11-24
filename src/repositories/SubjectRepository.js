@@ -18,7 +18,7 @@ class SubjectRepository {
 
   findAll() {
     return this.db.prepare(`
-      SELECT *, minimum_grade as "minimumGrade" FROM subject
+      SELECT *, minimum_grade as "minimumGrade" FROM subject ORDER BY id ASC
     `).all().map(
       (row) => new Subject(row.id, row.name, row.abbr, row.minimumGrade)
     );
@@ -32,7 +32,7 @@ class SubjectRepository {
       JOIN year_subject ON year_subject.subject_id = subject.id
       JOIN year_period ON year_period.id = year_subject.year_period_id
       WHERE year_period.period_id = ?
-      ORDER BY subject.name COLLATE NOCASE ASC
+      ORDER BY subject.id ASC
     `).all(periodId).map(
       (row) => new Subject(row.id, row.name, row.abbr, row.minimumGrade)
     );
@@ -49,7 +49,7 @@ class SubjectRepository {
       JOIN subject ON subject.id = year_subject.subject_id
       JOIN year_period ON year_period.id = year_subject.year_period_id
       WHERE year_period.period_id = ?
-      ORDER BY year_period.year_id ASC, subject.id ASC
+      ORDER BY subject.id ASC
     `).all(periodId);
   }
 
