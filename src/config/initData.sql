@@ -24,14 +24,14 @@ INSERT INTO subject (id, name, abbr, minimum_grade) VALUES
 (2, 'Inglés y otras Lenguas Extranjeras', 'ILE', 10),
 (3, 'Matemáticas', 'MA', 10),
 (4, 'Educación Física', 'EF', 10),
-(5, 'Arte y Patrimonio', 'FI', 10),
+(5, 'Arte y Patrimonio', 'AP', 10),
 (6, 'Ciencias Naturales', 'CN', 10),
-(7, 'Física', 'FS', 10),
+(7, 'Física', 'FI', 10),
 (8, 'Química', 'QU', 10),
 (9, 'Biología', 'BI', 10),
 (10, 'Ciencias de la Tierra', 'CT', 10),
 (11, 'Geografía, Historia y Ciudadanía', 'GHC', 10),
 (12, 'Formación para la Soberanía Nacional', 'FSN', 10),
 (13, 'Orientación y Convivencia', 'OC', 10),
-(14, 'Participación en Grupos de Creación , recreación y Producción', 'PG', 10)
+(14, 'Participación en Grupos de Creación, Recreación y Producción', 'GCRP', 10)
 ON CONFLICT (id) DO NOTHING;

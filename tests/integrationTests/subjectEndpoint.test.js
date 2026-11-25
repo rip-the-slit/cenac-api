@@ -1,5 +1,6 @@
 import supertest from "supertest";
 import app from "../../src/app";
+import defaultSubjectsByYear from "../../src/config/defaultSubjectsByYear.js";
 
 const ROOT = "/api/subjects";
 const PERIOD_ROOT = "/api/periods";
@@ -18,8 +19,8 @@ describe("Subject Endpoint", () => {
     await supertest(app).get(`${ROOT}/suggestions`).expect(401);
   });
 
-  test("returns no suggestions before a period has been archived", async () => {
-    await agent.get(`${ROOT}/suggestions`).expect(200, {});
+  test("returns the seed assignments before a period has been archived", async () => {
+    await agent.get(`${ROOT}/suggestions`).expect(200, { subjectsByYear: defaultSubjectsByYear });
   });
 
   test("returns the subject assignments from the latest archived period", async () => {

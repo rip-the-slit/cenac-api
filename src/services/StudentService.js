@@ -4,6 +4,7 @@ import SubjectRepository from "../repositories/SubjectRepository.js";
 import PlaceRepository from "../repositories/PlaceRepository.js";
 import GuardianRepository from "../repositories/GuardianRepository.js";
 import { Period, Student } from "../models/index.js";
+import defaultSubjectsByYear from "../config/defaultSubjectsByYear.js";
 import formatName from "./formatName.js";
 import {
   normalizeQueryValue,
@@ -485,11 +486,14 @@ class StudentService {
           includeSubjects: true,
         })
       : { subjectsByYear: {}, subjects: [] };
+    const subjectsByYear = Object.keys(filterData.subjectsByYear).length > 0
+      ? filterData.subjectsByYear
+      : defaultSubjectsByYear;
     const students = sourcePeriod
       ? this._buildClassSuggestions(
           sourcePeriodStudents.rows,
           sourcePeriod,
-          filterData.subjectsByYear,
+          subjectsByYear,
           filterData.subjects
         )
       : [];

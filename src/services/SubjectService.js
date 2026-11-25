@@ -1,6 +1,7 @@
 import SubjectRepository from "../repositories/SubjectRepository.js";
 import PeriodRepository from "../repositories/PeriodRepository.js";
 import PeriodService from "./PeriodService.js";
+import defaultSubjectsByYear from "../config/defaultSubjectsByYear.js";
 
 class SubjectService {
   constructor(subjectRepository, periodRepository, periodService) {
@@ -23,13 +24,14 @@ class SubjectService {
     const sourcePeriod = this.periodRepository
       .findAll()
       .find((period) => period.status === "archived");
-    if (!sourcePeriod) return {};
-
-    const { subjectsByYear } = this.periodService.getPeriodFilterData(
-      sourcePeriod.id,
-      { includeSubjects: true }
-    );
-    return {subjectsByYear};
+    const subjectsByYear = sourcePeriod
+      ? this.periodService.getPeriodFilterData(sourcePeriod.id, { includeSubjects: true }).subjectsByYear
+      : {};
+    return {
+      subjectsByYear: Object.keys(subjectsByYear).length > 0
+        ? subjectsByYear
+        : defaultSubjectsByYear,
+    };
   }
 }
 
