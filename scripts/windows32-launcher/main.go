@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -71,15 +72,7 @@ func extract(target string) error {
 	}
 }
 
-func runtimeDir() (string, error) {
-	cache, err := os.UserCacheDir()
-	if err != nil {
-		return "", err
-	}
-	cache = filepath.Join(cache, "CenacApi")
-	if err := os.MkdirAll(cache, 0755); err != nil {
-		return "", err
-	}
+func runtimeDir(cache string) (string, error) {
 	checksum := sha256.Sum256(payload)
 	name := "runtime-" + hex.EncodeToString(checksum[:8])
 	target := filepath.Join(cache, name)
@@ -107,19 +100,178 @@ func runtimeDir() (string, error) {
 	return target, nil
 }
 
-func run() error {
-	fmt.Printf("Cargando...")
+const launcherName = "cenac-api-win7-selfcontained.exe"
 
-	runtime, err := runtimeDir()
+func fileHash(filename string) ([]byte, error) {
+	file, err := os.Open(filename)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return nil, err
+	}
+	return hash.Sum(nil), nil
+}
+
+func installFile(source, target string, replace bool) error {
+	input, err := os.Open(source)
 	if err != nil {
 		return err
 	}
-	nodePath := filepath.Join(runtime, "node.exe")
+	defer input.Close()
+	output, err := os.CreateTemp(filepath.Dir(target), ".cenac-install-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(output.Name())
+	_, copyErr := io.Copy(output, input)
+	closeErr := output.Close()
+	if copyErr != nil {
+		return copyErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if replace {
+		return os.Rename(output.Name(), target)
+	}
+	from, err := syscall.UTF16PtrFromString(output.Name())
+	if err != nil {
+		return err
+	}
+	to, err := syscall.UTF16PtrFromString(target)
+	if err != nil {
+		return err
+	}
+	// MoveFile publishes the completed copy without overwriting an existing file.
+	return syscall.MoveFile(from, to)
+}
+
+func importLocalData(source, target string) error {
+	_, legacyErr := os.Stat(filepath.Join(target, "students.db"))
+	if legacyErr != nil && !errors.Is(legacyErr, os.ErrNotExist) {
+		return legacyErr
+	}
+	for _, name := range []string{".env", "period-roster.json", "cenac.db", "students.db"} {
+		from := filepath.Join(source, name)
+		to := filepath.Join(target, name)
+		if filepath.Ext(name) == ".db" && legacyErr == nil {
+			continue
+		}
+		if name == "students.db" {
+			to = filepath.Join(target, "cenac.db")
+		}
+		if _, err := os.Stat(to); err == nil {
+			continue
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if _, err := os.Stat(from); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		if filepath.Ext(name) == ".db" {
+			for _, suffix := range []string{"-journal", "-wal", "-shm"} {
+				if _, err := os.Stat(from + suffix); err == nil {
+					return fmt.Errorf("cierre la version anterior y recupere la base de datos antes de copiar %s", from)
+				} else if !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
+			}
+		}
+		if err := installFile(from, to, false); err != nil && !errors.Is(err, os.ErrExist) {
+			return fmt.Errorf("no se pudo copiar %s: %w", from, err)
+		}
+	}
+	return nil
+}
+
+func createDesktopShortcut(executable string) error {
+	const script = `$ErrorActionPreference = 'Stop'
+$shell = New-Object -ComObject WScript.Shell
+$desktop = $shell.SpecialFolders.Item('Desktop')
+$shortcut = $shell.CreateShortcut((Join-Path $desktop 'Cenac JGR.lnk'))
+$shortcut.TargetPath = $env:CENAC_INSTALLED_EXE
+$shortcut.WorkingDirectory = [IO.Path]::GetDirectoryName($env:CENAC_INSTALLED_EXE)
+$shortcut.Save()`
+	powershell := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+	command := exec.Command(powershell, "-NoProfile", "-NonInteractive", "-Command", script)
+	command.Env = append(os.Environ(), "CENAC_INSTALLED_EXE="+executable)
+	if output, err := command.CombinedOutput(); err != nil {
+		return fmt.Errorf("no se pudo crear el acceso directo: %w: %s", err, strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
+func run() error {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return err
+	}
+	workingDir := filepath.Join(cache, "CenacApi")
+	installed := filepath.Join(workingDir, launcherName)
 	executable, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	workingDir := filepath.Dir(executable)
+	if !strings.EqualFold(executable, installed) {
+		return install(executable, installed)
+	}
+	return startServer(workingDir)
+}
+
+func install(executable, installed string) error {
+	workingDir := filepath.Dir(installed)
+	if err := os.MkdirAll(workingDir, 0755); err != nil {
+		return err
+	}
+	installedHash, err := fileHash(installed)
+	if err == nil {
+		installerHash, err := fileHash(executable)
+		if err != nil {
+			return err
+		}
+		if bytes.Equal(installedHash, installerHash) {
+			command := exec.Command(installed)
+			command.Dir = workingDir
+			command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
+			return command.Run()
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+
+	fmt.Println("Instalando Cenac JGR...")
+	if _, err := runtimeDir(workingDir); err != nil {
+		return err
+	}
+	if installedHash == nil {
+		if err := importLocalData(filepath.Dir(executable), workingDir); err != nil {
+			return err
+		}
+	}
+	if err := createDesktopShortcut(installed); err != nil {
+		return err
+	}
+	if err := installFile(executable, installed, installedHash != nil); err != nil {
+		return fmt.Errorf("no se pudo instalar el ejecutable; cierre Cenac JGR e intente de nuevo: %w", err)
+	}
+	fmt.Println("Instalacion completada. Abra Cenac JGR desde el acceso directo del escritorio.")
+	fmt.Println("Presione Enter para cerrar esta ventana.")
+	bufio.NewReader(os.Stdin).ReadString('\n')
+	return nil
+}
+
+func startServer(workingDir string) error {
+	fmt.Print("Cargando...")
+	runtime, err := runtimeDir(workingDir)
+	if err != nil {
+		return err
+	}
+	nodePath := filepath.Join(runtime, "node.exe")
 	if os.Getenv("JWT_SECRET") == "" {
 		path := filepath.Join(workingDir, ".env")
 		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
@@ -161,6 +313,10 @@ func run() error {
 	versionCommand.Env = nodeEnv
 	version, versionErr := versionCommand.Output()
 	if versionErr != nil {
+		var exitErr *exec.ExitError
+		if errors.As(versionErr, &exitErr) && len(exitErr.Stderr) > 0 {
+			fmt.Fprintln(io.MultiWriter(os.Stderr, logFile), strings.TrimSpace(string(exitErr.Stderr)))
+		}
 		return fmt.Errorf("could not run %s: %w", nodePath, versionErr)
 	}
 	fmt.Fprintf(logFile, "Node: %s (%s)\n", nodePath, strings.TrimSpace(string(version)))
@@ -177,7 +333,7 @@ func run() error {
 		fmt.Fprintf(logFile, "Server exited: %v\n", err)
 		return fmt.Errorf("server exited; see %s: %w", logPath, err)
 	}
-	return fmt.Errorf("server stopped; see %s", logPath)
+	return nil
 }
 
 func main() {
