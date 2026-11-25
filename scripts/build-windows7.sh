@@ -2,6 +2,20 @@
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+output="$project_dir/dist/cenac-api-win7-selfcontained.exe"
+roster_files=()
+case "${1:-}" in
+  --with-period-roster)
+    test -s "$project_dir/period-roster.json" || {
+      echo 'Production build requires period-roster.json in the project root.' >&2
+      exit 1
+    }
+    roster_files=(period-roster.json)
+    output="$project_dir/dist/cenac-api-win7-seeded.exe"
+    ;;
+  '') ;;
+  *) echo "Unknown build option: $1" >&2; exit 1 ;;
+esac
 build_dir="$(mktemp -d "${TMPDIR:-/tmp}/cenac-win7-build.XXXXXX")"
 cleanup() {
   if [[ -d "$build_dir/gopath" ]]; then
@@ -32,6 +46,9 @@ go_bin="$build_dir/toolchain/go/bin/go"
 cp "$project_dir/package.json" "$project_dir/package-lock.json" "$build_dir/stage/"
 cp -a "$project_dir/src" "$project_dir/public" "$build_dir/stage/"
 cp "$project_dir/geonames-full.db" "$build_dir/stage/"
+if [[ ${#roster_files[@]} -gt 0 ]]; then
+  cp "$project_dir/period-roster.json" "$build_dir/stage/"
+fi
 unzip -j -q "$node_archive" '*/node.exe' -d "$build_dir/stage"
 npm --prefix "$build_dir/stage" ci --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund
 
@@ -51,7 +68,7 @@ fi
 
 tar -czf "$build_dir/launcher/payload.tar.gz" \
   --exclude='node_modules/.bin' \
-  -C "$build_dir/stage" node.exe src public node_modules package.json geonames-full.db
+  -C "$build_dir/stage" node.exe src public node_modules package.json geonames-full.db "${roster_files[@]}"
 cp "$project_dir/scripts/windows32-launcher/main.go" "$build_dir/launcher/main.go"
 
 GOBIN="$build_dir/bin" GOPATH="$build_dir/gopath" \
@@ -65,7 +82,6 @@ GOBIN="$build_dir/bin" GOPATH="$build_dir/gopath" \
   --original-filename 'cenac-api-win7-selfcontained.exe'
 test -s "$build_dir/launcher/rsrc_windows_386.syso"
 
-output="$project_dir/dist/cenac-api-win7-selfcontained.exe"
 mkdir -p "$project_dir/dist"
 (
   cd "$build_dir/launcher"
