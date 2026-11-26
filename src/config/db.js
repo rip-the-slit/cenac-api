@@ -25,6 +25,10 @@ try {
     for (const filename of ["tableCreation.sql", "initData.sql"]) {
       db.exec(fs.readFileSync(getRelativeFilePath(import.meta.url, `./${filename}`), "utf8"));
     }
+    const userColumns = db.prepare("PRAGMA table_info(user)").all();
+    if (!userColumns.some(({ name }) => name === "active")) {
+      db.exec("ALTER TABLE user ADD COLUMN active BOOLEAN NOT NULL DEFAULT 1 CHECK(active IN (0, 1))");
+    }
   });
 } catch (error) {
   db.close();

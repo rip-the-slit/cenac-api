@@ -15,10 +15,10 @@ function birthDateBoundsByYear(today) {
   const min = {};
   const max = {};
   const validationMessages = {};
-  for (let year = 1; year <= 5; year++) {
+  for (let year = 0; year <= 5; year++) {
     const offset = year - 1;
-    const minAge = MIN_STUDENT_AGE + offset;
-    const maxAge = MAX_STUDENT_AGE + offset;
+    const minAge = MIN_STUDENT_AGE + (year && offset);
+    const maxAge = MAX_STUDENT_AGE + (year ? offset : 5);
     min[year] = dateAtAge(maxAge);
     max[year] = dateAtAge(minAge);
     validationMessages[year] = {

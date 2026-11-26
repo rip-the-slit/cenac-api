@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS user (
     name TEXT NOT NULL,
     password TEXT NOT NULL,
     phone TEXT,
+    active BOOLEAN NOT NULL DEFAULT 1 CHECK(active IN (0, 1)),
     user_level TEXT NOT NULL CHECK(user_level IN ("Administrador", "Coordinador", "Profesor"))
 );
 

@@ -6,18 +6,18 @@ class UserRepository {
     this.db = db;
   }
 
-  findById(id) {
+  findById(id, ignoreInactive = true) {
     const query = this.db.prepare(`SELECT id, name, password, phone, user_level as "userLevel"
-                                  FROM user WHERE id = ?`);
+                                  FROM user WHERE id = ?${ignoreInactive ? " AND active = 1" : ""}`);
     const result = query.get(id);
     
     if (!result) return null;
     return new User(result.id, result.name, result.userLevel, result.password, result.phone);
   }
 
-  findAll() {
+  findAll(ignoreInactive = true) {
     const query = this.db.prepare(
-      `SELECT id, name, phone, user_level as "userLevel" FROM user`
+      `SELECT id, name, phone, user_level as "userLevel" FROM user${ignoreInactive ? " WHERE active = 1" : ""}`
     );
     const results = query.all();
     
@@ -50,7 +50,7 @@ class UserRepository {
   }
 
   delete(id) {
-    const query = this.db.prepare(`DELETE FROM user WHERE id = ?`);
+    const query = this.db.prepare("UPDATE user SET active = 0 WHERE id = ?");
     return query.run(id);
   }
 }
