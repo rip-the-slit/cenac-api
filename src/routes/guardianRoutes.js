@@ -11,7 +11,7 @@ router.use((req, res, next) =>
   AuthMiddleware.checkRole("Administrador", "Coordinador")(req, res, next)
 );
 router.post("/", (req, res) => GuardianController.createGuardian(req, res));
-router.post("/:id/edit", (req, res) =>
+router.post("/:id/edit", AuthMiddleware.checkRole("Administrador"), (req, res) =>
   GuardianController.updateGuardian(req, res)
 );
 

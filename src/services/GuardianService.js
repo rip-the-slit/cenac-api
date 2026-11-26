@@ -149,7 +149,7 @@ class GuardianService {
     return guardian;
   }
 
-  updateGuardian(id, guardianData) {
+  updateGuardian(id, guardianData = {}) {
     const current = this.guardianRepository.findById(id);
     if (!current) {
       const error = new Error("Representante no registrado");
@@ -158,7 +158,7 @@ class GuardianService {
     }
 
     const guardian = new Guardian(
-      id,
+      guardianData.id ?? id,
       formatName(guardianData.firstName ?? current.firstName),
       formatName(guardianData.lastName ?? current.lastName),
       guardianData.birthDate ?? current.birthDate,
@@ -166,8 +166,23 @@ class GuardianService {
       guardianData.phone ?? current.phone,
       guardianData.address ?? current.address
     );
-    this.guardianRepository.update(id, guardian);
-    return guardian;
+    return this.guardianRepository.db.transaction(() => {
+      if (guardian.id !== id) {
+        if (typeof guardian.id !== "string" || !guardian.id.trim()) {
+          const error = new Error("Cédula de representante no válida");
+          error.status = 400;
+          throw error;
+        }
+        if (this.guardianRepository.findById(guardian.id)) {
+          const error = new Error("Representante ya registrado");
+          error.status = 409;
+          throw error;
+        }
+        this.guardianRepository.updateId(id, guardian.id);
+      }
+      this.guardianRepository.update(guardian.id, guardian);
+      return guardian;
+    });
   }
 }
 

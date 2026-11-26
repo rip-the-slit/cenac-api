@@ -249,6 +249,17 @@ class GuardianRepository {
     });
   }
 
+  updateId(id, newId) {
+    return this.db.transaction(() => {
+      const result = this.db.prepare("UPDATE guardian SET id = ? WHERE id = ?").run(newId, id);
+      if (result.changes) {
+        this.db.prepare("UPDATE student_guardian SET guardian_id = ? WHERE guardian_id = ?")
+          .run(newId, id);
+      }
+      return result;
+    });
+  }
+
   delete(id) {
     return this.db.prepare("DELETE FROM guardian WHERE id = ?").run(id);
   }

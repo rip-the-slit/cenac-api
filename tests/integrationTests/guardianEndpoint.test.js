@@ -175,8 +175,10 @@ describe("Guardian Endpoint", () => {
     expect(res.body).not.toHaveProperty("guardianFieldLabels");
   });
 
-  test("allows a coordinator to update guardian fields", async () => {
-    const res = await coordinator
+  test("allows only an administrator to update guardian fields", async () => {
+    await coordinator.post(`${ROOT}/${guardians[2].id}/edit`)
+      .send({ address: "Maracay Centro" }).expect(403);
+    const res = await agent
       .post(`${ROOT}/${guardians[2].id}/edit`)
       .send({ phone: "0426-9999999", address: "Maracay Centro" })
       .expect(200);
@@ -190,7 +192,7 @@ describe("Guardian Endpoint", () => {
 
   test("includes guardians of enrolled students regardless of general student status", async () => {
     for (const student of students) {
-      await coordinator.post(`${PERIOD_ROOT}/${PERIOD_ID}/students/${student.id}/edit`)
+      await agent.post(`${PERIOD_ROOT}/${PERIOD_ID}/students/${student.id}/edit`)
         .send({ status: "inactive" }).expect(200);
     }
     const res = await agent.get(ROOT).query({ periodId: PERIOD_ID }).expect(200);

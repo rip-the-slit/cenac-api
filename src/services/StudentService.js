@@ -45,7 +45,7 @@ class StudentService {
       throw error;
     }
     const student = new Student(
-      id,
+      studentData.id ?? id,
       formatName(studentData.firstName ?? current.firstName),
       formatName(studentData.lastName ?? current.lastName),
       studentData.birthDate ?? current.birthDate,
@@ -86,15 +86,28 @@ class StudentService {
       }
     }
     return this.studentRepository.db.transaction(() => {
-      this.studentRepository.update(id, student);
+      if (student.id !== id) {
+        if (typeof student.id !== "string" || !student.id.trim()) {
+          const error = new Error("Cédula de estudiante no válida");
+          error.status = 400;
+          throw error;
+        }
+        if (this.studentRepository.findById(student.id)) {
+          const error = new Error("Ya existe un estudiante con esta cédula.");
+          error.status = 409;
+          throw error;
+        }
+        this.studentRepository.updateId(id, student.id);
+      }
+      this.studentRepository.update(student.id, student);
       if (syncGuardians) {
         this.studentRepository.syncAssignedGuardians(
-          id,
+          student.id,
           studentData.assignedGuardians
         );
       }
       student.assignedGuardians =
-        this.studentRepository.findAllAssignedGuardians(id);
+        this.studentRepository.findAllAssignedGuardians(student.id);
       return student;
     });
   }

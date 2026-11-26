@@ -552,7 +552,7 @@ describe("Period Endpoint", () => {
     });
   });
 
-  test("Allows a coordinator to update student fields", async () => {
+  test("Allows only an administrator to update student fields", async () => {
     const coordinator = supertest.agent(app);
     await coordinator
       .post("/api/users/login")
@@ -565,7 +565,11 @@ describe("Period Endpoint", () => {
       birthDate: "2010-10-20",
       birthPlace: "Maracay",
     };
-    const updated = await coordinator
+    await coordinator
+      .post(`${ROOT}/${PERIOD_ID}/students/${students.carla}/edit`)
+      .send(fields)
+      .expect(403);
+    const updated = await agent
       .post(`${ROOT}/${PERIOD_ID}/students/${students.carla}/edit`)
       .send(fields)
       .expect(200);

@@ -310,6 +310,17 @@ class StudentRepository {
     });
   }
 
+  updateId(id, newId) {
+    return this.db.transaction(() => {
+      const result = this.db.prepare("UPDATE student SET id = ? WHERE id = ?").run(newId, id);
+      if (!result.changes) return result;
+      for (const table of ["student_class", "student_guardian", "grade", "pending_subject"]) {
+        this.db.prepare(`UPDATE ${table} SET student_id = ? WHERE student_id = ?`).run(newId, id);
+      }
+      return result;
+    });
+  }
+
   updateStatusByPeriod(periodId, status) {
     const query = this.db.prepare(`
       UPDATE student

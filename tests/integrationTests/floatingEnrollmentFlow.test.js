@@ -148,4 +148,35 @@ describe("Standalone final-year floating enrollment endpoints", () => {
       _class: { id: "z", year: 5 },
     });
   });
+  test("moves enrollments, grades, pending subjects and guardian links when IDs change", async () => {
+    const studentPath = `/api/periods/${PERIOD_ID}/students/${STUDENT_ID}`;
+    const guardianId = "V-11000001";
+    const newGuardianId = "V-11000002";
+    const newStudentId = "V-16000002";
+    await agent.post("/api/guardians")
+      .send({ id: guardianId, firstName: "María", lastName: "Alonso" }).expect(201);
+    await agent.post(`${studentPath}/edit`)
+      .send({ assignedGuardians: [{ id: guardianId, legalRole: "Madre" }] }).expect(200);
+
+    await agent.post(`/api/guardians/${guardianId}/edit`)
+      .send({ id: newGuardianId }).expect(200);
+    await agent.get(`/api/guardians/${guardianId}`).expect(404);
+
+    await agent.post(`${studentPath}/edit`).send({
+      id: newStudentId,
+      assignedGuardians: [{ id: newGuardianId, legalRole: "inválido" }],
+    }).expect(400);
+    await agent.get(studentPath).expect(200);
+
+    await agent.post(`${studentPath}/edit`).send({ id: newStudentId }).expect(200);
+    await agent.get(studentPath).expect(404);
+    const guardian = await agent.get(`/api/guardians/${newGuardianId}`).expect(200);
+    expect(guardian.body.guardian.assignedStudents).toEqual([
+      expect.objectContaining({ id: newStudentId, legalRole: "Madre" }),
+    ]);
+    const grades = await agent.get("/api/grades")
+      .query({ periodId: PERIOD_ID, id: newStudentId }).expect(200);
+    expect(grades.body.rows[0]).toMatchObject({ id: newStudentId, className: "z", status: "passed" });
+    expect(grades.body.rows[0].subjectDetails[8].terms[3]).toEqual([10]);;
+  });
 });
