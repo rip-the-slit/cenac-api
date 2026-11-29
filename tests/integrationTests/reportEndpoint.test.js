@@ -18,6 +18,14 @@ const students = {
   bruno: "V-11000002",
   carla: "V-11000003",
 };
+const previewStudents = Array.from({ length: 57 }, (_, index) => ({
+  id: `V-${12000001 + index}`,
+  firstName: "Estudiante",
+  lastName: `Prueba ${String(index + 1).padStart(2, "0")}`,
+  birthDate: "2098-01-01",
+  birthPlace: "Caracas",
+  _class: { id: "C", year: 1 },
+}));
 
 beforeAll(async () => {
   await agent
@@ -45,6 +53,7 @@ beforeAll(async () => {
     .post(`/api/periods/${PERIOD_ID}/load`)
     .send({
       students: [
+        ...previewStudents,
         {
           id: students.ana,
           firstName: "Ana",
@@ -91,7 +100,10 @@ beforeAll(async () => {
 
 describe("Report Endpoint", () => {
   test("returns report option data", async () => {
-    const res = await agent.get(ROOT).expect(200);
+    const all = await agent.get(ROOT).expect(200);
+    expect(all.body.reportTypes).toEqual([]);
+
+    const res = await agent.get(ROOT).query({ periodId: PERIOD_ID }).expect(200);
 
     expect(res.body.reportTypes).toEqual([
       expect.objectContaining({
@@ -132,6 +144,37 @@ describe("Report Endpoint", () => {
     const xml = await archive.file("word/document.xml").async("string");
     for (const id of Object.values(students)) expect(xml).toContain(id);
   });
+
+  test("returns the total number of matching report batches in the response header", async () => {
+    await agent.get(`${ROOT}/grades`)
+      .query({ periodId: PERIOD_ID, year: 1, class: "A OR B", limit: 1, page: 2 })
+      .expect(200)
+      .expect("X-Total-Pages", "2");
+  });
+
+  test.each([
+    [1, 50],
+    [2, 50],
+    [2, 7],
+    [2, 3],
+  ])("previews the first rows of report page %i with a limit of %i", async (page, limit) => {
+    async function getReport(preview) {
+      const res = await agent.get(`${ROOT}/grades`)
+        .query({ periodId: PERIOD_ID, year: 1, class: "C", terms: "1", page, limit, preview })
+        .buffer(true).parse(parseBinary).expect(200);
+      const archive = await JSZip.loadAsync(res.body);
+      const xml = await archive.file("word/document.xml").async("string");
+      return { ids: xml.match(/V-120\d{5}/g) ?? [], pages: res.headers["x-total-pages"] };
+    }
+
+    const complete = await getReport(false);
+    const preview = await getReport(true);
+    const offset = (page - 1) * limit;
+    expect(complete.ids).toEqual(previewStudents.slice(offset, offset + limit).map(({ id }) => id));
+    expect(preview.ids).toEqual(complete.ids.slice(0, 5));
+    expect(preview.pages).toBe(complete.pages);
+    expect(complete.pages).toBe(String(Math.ceil(previewStudents.length / limit)));
+  }, 30000);
 
   test("combines comma-separated q with student filters for downloads and previews", async () => {
     for (const preview of ["false", "true"]) {

@@ -273,6 +273,9 @@ class GradeService {
         : normalizeQueryValues(filters.q),
     };
     const pagination = sanitizePagination(filters);
+    if (pagination && Number.isSafeInteger(filters.offset) && filters.offset >= 0) {
+      pagination.offset = filters.offset;
+    }
     const { rows: rawStudentRows, recordsAmount } =
       this.studentRepository.findAllByPeriod(periodId, {
         filters: sanitizedFilters,

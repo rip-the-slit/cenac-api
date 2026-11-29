@@ -23,13 +23,14 @@ class ReportController {
         return res.status(400).json({ error: "El identificador del periodo es requerido" });
       }
 
-      const buffer = await this.reportService.generateGradesReport(
+      const { buffer, pageCount } = await this.reportService.generateGradesReport(
         periodId,
         q,
         terms,
         preview === "true",
         req.query
       );
+      res.setHeader("X-Total-Pages", pageCount);
       res.setHeader("Content-Type", WORD_MIME);
       res.setHeader(
         "Content-Disposition",

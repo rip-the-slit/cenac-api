@@ -19,6 +19,7 @@ import fs from "fs";
 import GradeService from "./GradeService.js";
 import PeriodService from "./PeriodService.js";
 import { getStudentFields } from "./fieldDefinitions.js";
+import { sanitizePagination } from "./queryUtils.js";
 import getRelativeFilePath from "../config/getRelativeFilePath.js";
 
 const INSTITUTION_NAME = "C.E. Juan German Roscio";
@@ -29,6 +30,7 @@ const BODY_FONT_SIZE = 22;
 const SMALL_FONT_SIZE = 16;
 const TABLE_WIDTH = 100;
 const PAGE_MARGIN = 360;
+const MAX_REPORT_ROWS = 50;
 const TERM_NAMES = {
   1: "1ER LAPSO",
   2: "2DO LAPSO",
@@ -62,24 +64,27 @@ class ReportService {
     return {
       fields: getStudentFields(),
       ...this.periodService.getPeriodFilterData(periodId),
-      reportTypes: [
-        {
-          value: "grades",
-          name: "Boletin",
-          options: [
-            {
-              value: "terms",
-              name: "Lapsos",
-              options: [
-                { value: "all", name: "Todos los lapsos" },
-                { value: "1", name: "1er Lapso" },
-                { value: "2", name: "2do Lapso" },
-                { value: "3", name: "3er Lapso" },
-              ],
-            },
-          ],
-        },
-      ],
+      reportTypes:
+        periodId !== "all"
+          ? [
+              {
+                value: "grades",
+                name: "Boletin",
+                options: [
+                  {
+                    value: "terms",
+                    name: "Lapsos",
+                    options: [
+                      { value: "all", name: "Todos los lapsos" },
+                      { value: "1", name: "1er Lapso" },
+                      { value: "2", name: "2do Lapso" },
+                      { value: "3", name: "3er Lapso" },
+                    ],
+                  },
+                ],
+              },
+            ]
+          : [],
     };
   }
 
@@ -365,11 +370,14 @@ class ReportService {
       const pending = pendingSubjects[index];
       return new TableRow({
         children: [
-          reportCell(pending?.name || "", {
+          reportCell(pending?.name || "—", {
             alignment: AlignmentType.LEFT,
+            width: 40,
           }),
           ...Array.from({ length: 4 }, (_, termIndex) =>
-            reportCell(displayGrade(pending?.grades?.termAverages?.[termIndex]))
+            reportCell(displayGrade(pending?.grades?.termAverages?.[termIndex]) || "—", {
+              width: 15,
+            })
           ),
         ],
       });
@@ -393,7 +401,7 @@ class ReportService {
               children: [
                 reportCell("Materia pendiente", { bold: true, width: 40 }),
                 ...Array.from({ length: 4 }, (_, index) =>
-                  reportCell(`M${index + 1}`, { bold: true })
+                  reportCell(`M${index + 1}`, { bold: true, width: 15 })
                 ),
               ],
             }),
@@ -514,18 +522,33 @@ class ReportService {
     preview = false,
     filters = {}
   ) {
-    const { rows, subjects, years } = this.gradeService.getGrades(periodId, {
-      ...filters,
-      q:
-        q === undefined
-          ? undefined
-          : String(q)
-              .split(",")
-              .map((value) => value.trim())
-              .filter(Boolean),
-      ...(preview ? { page: 1, limit: 5 } : {}),
-    }, true);
-    if (rows.length === 0) return this.generateEmptyReport();
+    const pagination = sanitizePagination({
+      page: filters.page,
+      limit: filters.limit ?? MAX_REPORT_ROWS,
+    });
+    const page = pagination?.page ?? 1;
+    const limit = Math.min(pagination?.limit ?? MAX_REPORT_ROWS, MAX_REPORT_ROWS);
+    const { rows, subjects, years, recordsAmount } = this.gradeService.getGrades(
+      periodId,
+      {
+        ...filters,
+        q:
+          q === undefined
+            ? undefined
+            : String(q)
+                .split(",")
+                .map((value) => value.trim())
+                .filter(Boolean),
+        page,
+        limit: preview ? Math.min(5, limit) : limit,
+        ...(preview ? { offset: (page - 1) * limit } : {}),
+      },
+      true
+    );
+    const pageCount = Math.ceil(recordsAmount / limit);
+    if (rows.length === 0) {
+      return { buffer: await this.generateEmptyReport(), pageCount };
+    }
     const document = new Document({ sections: [] });
     const reportDate = this._formatReportDate(new Date());
 
@@ -535,7 +558,7 @@ class ReportService {
       );
     }
 
-    return Packer.toBuffer(document);
+    return { buffer: await Packer.toBuffer(document), pageCount };
   }
 }
 

@@ -34,12 +34,18 @@ describe("ReportService", () => {
     return archive.file("word/document.xml").async("string");
   };
 
-  test("returns the available report options", () => {
+  test("returns filters without report types for all periods", () => {
     expect(ReportService.getReportOptionData()).toMatchObject({
       fields: { q: { label: "Buscar estudiante", type: "text" } },
       years: expect.any(Array),
       classesByYear: expect.any(Object),
       statuses: expect.any(Array),
+      reportTypes: [],
+    });
+  });
+
+  test("returns the available report types for a specific period", () => {
+    expect(ReportService.getReportOptionData("2090")).toMatchObject({
       reportTypes: [
         {
           value: "grades",
@@ -82,6 +88,8 @@ describe("ReportService", () => {
     expect(xml).toContain("Materia pendiente");
     expect(xml).toContain("M1");
     expect(xml).toContain("M4");
+    const pendingTable = xml.split("Materia pendiente")[1].split("</w:tbl>")[0];
+    expect(pendingTable.match(/>—<\/w:t>/g)).toHaveLength(10);
   });
 
   test("builds five strategy columns for a selected lapso", async () => {
@@ -128,12 +136,13 @@ describe("ReportService", () => {
     let receivedFilters;
     ReportService.gradeService.getGrades = (_periodId, filters) => {
       receivedFilters = filters;
-      return { rows: [], subjects: [], years: [] };
+      return { rows: [], subjects: [], years: [], recordsAmount: 11 };
     };
 
     try {
-      await ReportService.generateGradesReport("2090", "ana", "all", true);
-      expect(receivedFilters).toEqual({ q: ["ana"], page: 1, limit: 5 });
+      const { pageCount } = await ReportService.generateGradesReport("2090", "ana", "all", true);
+      expect(receivedFilters).toEqual({ q: ["ana"], page: 1, limit: 5, offset: 0 });
+      expect(pageCount).toBe(1);
     } finally {
       ReportService.gradeService.getGrades = original;
     }
@@ -141,9 +150,10 @@ describe("ReportService", () => {
 
   test("generates a document with a message when no grades match", async () => {
     const original = ReportService.gradeService.getGrades;
-    ReportService.gradeService.getGrades = () => ({ rows: [], subjects: [], years: [] });
+    ReportService.gradeService.getGrades = () => ({ rows: [], subjects: [], years: [], recordsAmount: 0 });
     try {
-      const buffer = await ReportService.generateGradesReport("2090", "missing", "all");
+      const { buffer, pageCount } = await ReportService.generateGradesReport("2090", "missing", "all");
+      expect(pageCount).toBe(0);
       const archive = await JSZip.loadAsync(buffer);
       const xml = await archive.file("word/document.xml").async("string");
       expect(xml).toContain("No se encontraron resultados para la consulta.");
@@ -157,7 +167,7 @@ describe("ReportService", () => {
     let receivedFilters;
     ReportService.gradeService.getGrades = (_periodId, filters) => {
       receivedFilters = filters;
-      return { rows: [], subjects: [], years: [] };
+      return { rows: [], subjects: [], years: [], recordsAmount: 0 };
     };
     try {
       await ReportService.generateGradesReport(
@@ -170,7 +180,29 @@ describe("ReportService", () => {
         class: "A",
         guardianQ: "Maria",
         status: "pending",
+        page: 1,
+        limit: 50,
       });
+    } finally {
+      ReportService.gradeService.getGrades = original;
+    }
+  });
+
+  test.each([
+    [{ page: "2", limit: "500" }, { page: 2, limit: 50 }],
+    [{ page: "invalid", limit: "500" }, { page: 1, limit: 50 }],
+    [{ page: "3", limit: "20" }, { page: 3, limit: 20 }],
+  ])("bounds download pagination for %j", async (filters, expected) => {
+    const original = ReportService.gradeService.getGrades;
+    let receivedFilters;
+    ReportService.gradeService.getGrades = (_periodId, query) => {
+      receivedFilters = query;
+      return { rows: [], subjects: [], years: [], recordsAmount: 51 };
+    };
+    try {
+      const { pageCount } = await ReportService.generateGradesReport("2090", undefined, "all", false, filters);
+      expect(receivedFilters).toMatchObject(expected);
+      expect(pageCount).toBe(expected.limit === 20 ? 3 : 2);
     } finally {
       ReportService.gradeService.getGrades = original;
     }
