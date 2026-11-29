@@ -28,7 +28,7 @@ class UserService {
     return {
       activeUser: { ...activeUser },
       token: jwt.sign({ ...activeUser }, process.env.JWT_SECRET, {
-        expiresIn: "1h",
+        expiresIn: "6h",
       }),
     };
   }
