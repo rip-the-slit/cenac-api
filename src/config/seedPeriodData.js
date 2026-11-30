@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import GradeService from "../services/GradeService.js";
 import GuardianService from "../services/GuardianService.js";
 import PeriodService from "../services/PeriodService.js";
 import getRelativeFilePath from "./getRelativeFilePath.js";
@@ -23,11 +24,11 @@ export default function seedPeriodData() {
     return;
   }
   const roster = JSON.parse(fs.readFileSync(rosterFile, "utf8"));
-  const { students: rosterStudents, guardians = [] } = Array.isArray(roster)
+  const { students: rosterStudents, guardians = [], grades = [] } = Array.isArray(roster)
     ? { students: roster }
     : roster;
-  if (!Array.isArray(rosterStudents) || !Array.isArray(guardians)) {
-    throw new Error("La lista del periodo debe contener arreglos de estudiantes y representantes.");
+  if (!Array.isArray(rosterStudents) || !Array.isArray(guardians) || !Array.isArray(grades)) {
+    throw new Error("La lista del periodo debe contener arreglos de estudiantes, representantes y calificaciones.");
   }
   const students = rosterStudents.map((student) => ({
     ...student,
@@ -47,4 +48,5 @@ export default function seedPeriodData() {
     }
   }
   PeriodService.loadPeriodData(PERIOD_ID, students, defaultSubjectsByYear);
+  if (grades.length > 0) GradeService.loadGrades(PERIOD_ID, grades);
 }
